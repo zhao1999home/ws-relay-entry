@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: home-relay
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /
+    envVars:
+      - key: LINES_JSON
+        sync: false
+      - key: SELFPROBE_MS
+        value: "0"
+      - key: NODE_VERSION
+        value: "22"
