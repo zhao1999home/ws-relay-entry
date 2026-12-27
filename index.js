@@ -538,12 +538,14 @@ wss.on('connection', (ws, req) => {
   let remote = null;
   let headerDone = false;
   let resumeTimer = null;
+  const pendingQueue = []; // chunks arriving while dial is pending
 
   function fail() { try { ws.close(); } catch {} if (remote) remote.destroy(); }
 
   ws.on('message', (data) => {
     const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
     if (headerDone) {
+      if (!remote) { pendingQueue.push(chunk); return; }
       if (remote && remote.writable) {
         if (!remote.write(chunk) && ws._socket) {
           // Upstream is slower than the client: pause reads until drain.
@@ -595,6 +597,8 @@ wss.on('connection', (ws, req) => {
       ws.send(Buffer.from([0, 0]));
       if (proxyRest && proxyRest.length && ws.readyState === ws.OPEN) ws.send(proxyRest);
       if (rest.length) remote.write(rest);
+      for (const q of pendingQueue) remote.write(q);
+      pendingQueue.length = 0;
       remote.on('data', (d) => {
         if (ws.readyState !== ws.OPEN) return;
         ws.send(d);
